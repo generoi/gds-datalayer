@@ -7,6 +7,7 @@ use GeneroWP\DataLayer\PageData;
 use GeneroWP\DataLayer\Tests\TestCase;
 use GeneroWP\DataLayer\WooCommerce;
 use ReflectionProperty;
+use WC_Coupon;
 use WC_Order;
 use WC_Product;
 use WC_Product_Attribute;
@@ -54,16 +55,51 @@ class WooCommerceTest extends TestCase
         return $order;
     }
 
-    /** 25 % on everything, in prices that include it. */
+    /**
+     * @param  list<array{0: WC_Product, 1: int}>  $lines
+     * @return array<string, mixed>
+     */
+    private function purchase(array $lines, string $coupon = ''): array
+    {
+        $order = new WC_Order;
+        $order->set_prices_include_tax(wc_prices_include_tax());
+        foreach ($lines as [$product, $quantity]) {
+            $order->add_product($product, $quantity);
+        }
+        $order->calculate_totals();
+        $order->save();
+        if ($coupon) {
+            $this->assertTrue($order->apply_coupon($coupon));
+        }
+        $order->set_status('processing');
+        $order->save();
+
+        return WooCommerce::orderEvent(wc_get_order($order->get_id()))['ecommerce'];
+    }
+
+    private function coupon(string $type, string $amount): string
+    {
+        $coupon = new WC_Coupon;
+        $coupon->set_code(uniqid('save'));
+        $coupon->set_discount_type($type);
+        $coupon->set_amount($amount);
+        $coupon->save();
+
+        return $coupon->get_code();
+    }
+
+    /** 25 % and, in the reduced class, 12 %, in prices that include it. */
     private function pricesWithTax(): void
     {
         update_option('woocommerce_calc_taxes', 'yes');
         update_option('woocommerce_prices_include_tax', 'yes');
         update_option('woocommerce_tax_display_shop', 'incl');
-        WC_Tax::_insert_tax_rate([
-            'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => '25.0000', 'tax_rate_name' => 'VAT',
-            'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 1, 'tax_rate_class' => '',
-        ]);
+        foreach (['' => '25.0000', 'reduced-rate' => '12.0000'] as $class => $rate) {
+            WC_Tax::_insert_tax_rate([
+                'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => $rate, 'tax_rate_name' => 'VAT',
+                'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 1, 'tax_rate_class' => $class,
+            ]);
+        }
     }
 
     public function test_a_product_page_names_its_product_categories(): void
@@ -109,6 +145,68 @@ class WooCommerceTest extends TestCase
         $this->assertSame(50.0, $event['ecommerce']['tax']);
         $this->assertSame(100.0, $event['ecommerce']['items'][0]['price']);
         $this->assertSame(2, $event['ecommerce']['items'][0]['quantity']);
+    }
+
+    public function test_a_sale_price_is_the_price(): void
+    {
+        $this->pricesWithTax();
+        $product = $this->product('125');
+        $product->set_sale_price('100');
+        $product->save();
+
+        $this->assertSame(80.0, WooCommerce::item($product)['price']);
+        $this->assertSame(160.0, $this->purchase([[$product, 2]])['value']);
+    }
+
+    public function test_each_product_loses_its_own_vat_rate(): void
+    {
+        $this->pricesWithTax();
+        $reduced = $this->product('112');
+        $reduced->set_tax_class('reduced-rate');
+        $reduced->save();
+
+        $purchase = $this->purchase([[$this->product('125'), 1], [$reduced, 2]]);
+
+        $this->assertSame([100.0, 100.0], array_column($purchase['items'], 'price'));
+        $this->assertSame(300.0, $purchase['value']);
+        $this->assertSame(49.0, $purchase['tax']);
+    }
+
+    /**
+     * @dataProvider coupons
+     *
+     * @param  list<float>  $prices
+     */
+    public function test_a_coupon_comes_off_the_value_and_the_items(string $type, string $amount, array $prices, float $value, float $tax): void
+    {
+        $this->pricesWithTax();
+        $reduced = $this->product('112');
+        $reduced->set_tax_class('reduced-rate');
+        $reduced->save();
+        $coupon = $this->coupon($type, $amount);
+
+        $purchase = $this->purchase([[$this->product('125'), 2], [$reduced, 1]], $coupon);
+
+        $this->assertSame($coupon, $purchase['coupon']);
+        $this->assertSame($prices, array_column($purchase['items'], 'price'));
+        $this->assertSame($value, $purchase['value']);
+        $this->assertSame($tax, $purchase['tax']);
+    }
+
+    /** @return array<string, array{string, string, list<float>, float, float}> */
+    public function coupons(): array
+    {
+        return [
+            'percent' => ['percent', '10', [90.0, 90.0], 270.0, 55.8],
+            // 12.50 off each: 10 without 25 % VAT, 11.16 without 12 %.
+            'fixed, per product' => ['fixed_product', '12.50', [90.0, 88.84], 268.84, 55.66],
+            'everything' => ['percent', '100', [0.0, 0.0], 0.0, 0.0],
+        ];
+    }
+
+    public function test_an_order_without_a_coupon_has_no_coupon(): void
+    {
+        $this->assertArrayNotHasKey('coupon', $this->purchase([[$this->product(), 1]]));
     }
 
     public function test_a_variation_is_a_variant_of_its_product(): void

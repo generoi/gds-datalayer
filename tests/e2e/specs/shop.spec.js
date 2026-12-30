@@ -34,6 +34,18 @@ const fillAddress = async (page, classic) => {
   }
 };
 
+const placeOrder = async (page, classic) => {
+  if (classic) {
+    await expect(page.locator('.blockOverlay')).toHaveCount(0);
+    await page.locator('label[for=payment_method_cod]').click();
+    await page.locator('#place_order').click();
+  } else {
+    await page.getByRole('radio', {name: /Cash on delivery/}).check();
+    await page.getByRole('button', {name: /Place order/i}).click();
+  }
+  await page.waitForURL(/order-received/);
+};
+
 test('From the product to the purchase, without VAT', async ({
   page,
   site,
@@ -72,15 +84,7 @@ test('From the product to the purchase, without VAT', async ({
     .poll(() => events('add_shipping_info'))
     .toMatchObject([{ecommerce: {value: 200, shipping_tier: 'Express'}}]);
 
-  if (classic) {
-    await expect(page.locator('.blockOverlay')).toHaveCount(0);
-    await page.locator('label[for=payment_method_cod]').click();
-    await page.locator('#place_order').click();
-  } else {
-    await page.getByRole('radio', {name: /Cash on delivery/}).check();
-    await page.getByRole('button', {name: /Place order/i}).click();
-  }
-  await page.waitForURL(/order-received/);
+  await placeOrder(page, classic);
   await expect
     .poll(() => events('purchase'))
     .toMatchObject([
@@ -106,6 +110,61 @@ test('From the product to the purchase, without VAT', async ({
   await expect.poll(() => events('view_item')).toHaveLength(views + 1);
   expect(events('purchase')).toHaveLength(1);
   expect(cartEvents(events)).toHaveLength(1);
+});
+
+test('An order with a sale price, two VAT rates and a coupon', async ({
+  page,
+  site,
+  events,
+}) => {
+  const classic = site.mode === 'classic';
+  await page.goto(site.simple);
+  await addToCart(page);
+  await expect.poll(() => events('add_to_cart')).toHaveLength(1);
+  await page.goto(site.sale);
+  await addToCart(page);
+  await expect.poll(() => events('add_to_cart')).toHaveLength(2);
+  expect(events('add_to_cart')[1]).toMatchObject({
+    ecommerce: {value: 100, items: [{item_id: 'FRAME', price: 100}]},
+  });
+
+  await page.goto(site.cart);
+  if (classic) {
+    await page.locator('#coupon_code').fill('save10');
+    await page.locator('button[name=apply_coupon]').click();
+    await expect(page.locator('tr.cart-discount')).toBeVisible();
+  } else {
+    await page.getByRole('button', {name: /Add coupons/}).click();
+    await page.getByLabel(/Enter code/).fill('save10');
+    await page.getByRole('button', {name: 'Apply'}).click();
+    await expect(
+      page.locator('.wc-block-components-totals-discount'),
+    ).toBeVisible();
+  }
+
+  await page.goto(site.checkout);
+  await fillAddress(page, classic);
+  await page.getByRole('radio', {name: /Standard/}).check();
+  await placeOrder(page, classic);
+  // The two at 90 each, 22.50 and 10.80 VAT, and 2.50 on the delivery.
+  await expect
+    .poll(() => events('purchase'))
+    .toMatchObject([
+      {
+        ecommerce: {
+          value: 180,
+          shipping: 10,
+          tax: 35.8,
+          coupon: 'save10',
+          items: [
+            {item_id: 'COVER', price: 90, quantity: 1},
+            {item_id: 'FRAME', price: 90, quantity: 1},
+          ],
+        },
+      },
+    ]);
+  // A coupon removes nothing from the cart.
+  expect(events('remove_from_cart')).toHaveLength(0);
 });
 
 test('The cart page sends what changes', async ({page, site, events}) => {
