@@ -1,0 +1,28 @@
+name: Create release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      # The autoloader, for a site that installs the zip.
+      - run: composer install --no-dev --no-interaction --optimize-autoloader
+      - name: Zip
+        run: |
+          mkdir gds-datalayer
+          cp -R gds-datalayer.php src assets vendor composer.json README.md gds-datalayer/
+          zip -r gds-datalayer.zip gds-datalayer
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: gds-datalayer.zip

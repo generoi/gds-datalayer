@@ -1,0 +1,25 @@
+{
+  "name": "gds-datalayer",
+  "private": true,
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "env:commercial": "composer --working-dir=tests/commercial install --no-interaction --no-scripts && cp tests/commercial/wp-env.override.json .wp-env.override.json",
+    "env:start": "wp-env start",
+    "env:stop": "wp-env stop",
+    "lint": "prettier --check . && eslint .",
+    "lint:fix": "prettier --write . && eslint --fix .",
+    "test:php": "wp-env run tests-cli --env-cwd=wp-content/plugins/gds-datalayer php -d memory_limit=1024M vendor/bin/phpunit",
+    "test:plugins": "wp-env run tests-cli --env-cwd=wp-content/plugins/gds-datalayer bash tests/run-plugins.sh",
+    "test:e2e": "pnpm run test:e2e:blocks && pnpm run test:e2e:classic",
+    "test:e2e:blocks": "SHOP=blocks playwright test --config tests/e2e/playwright.config.js",
+    "test:e2e:classic": "SHOP=classic playwright test --config tests/e2e/playwright.config.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.59.1",
+    "@wordpress/env": "^10.14.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.7.0"
+  }
+}

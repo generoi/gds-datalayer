@@ -1,0 +1,6 @@
+vendor
+node_modules
+pnpm-lock.yaml
+tests/e2e/artifacts
+tests/commercial/vendor
+*.php

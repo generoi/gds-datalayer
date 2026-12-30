@@ -1,0 +1,98 @@
+# GDS DataLayer
+
+Fills `window.dataLayer` for Google Tag Manager: page data, GA4 shop events,
+sent forms and contact clicks. It loads no container and decides nothing about
+consent: that's Cookiebot's and the container's job. No settings; a site adds
+its own through filters.
+
+```sh
+composer require generoi/gds-datalayer
+```
+
+Works with WooCommerce's cart and checkout as blocks and as shortcodes, Gravity
+Forms, and Polylang. All three are optional.
+
+## Page data
+
+Pushed in the head before GTM loads. Pages are cached, so nothing in it depends
+on the visitor.
+
+| Key                              | Value                                                                                                                                              |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pagePostType`                   | Post type or taxonomy (`product`, `product_cat`, `home`, …)                                                                                        |
+| `pageType`                       | `home`, `shop`, `category` (products), `product`, `cart`, `checkout`, `order_received`, `account`, `search`, `error`, or the post type or taxonomy |
+| `pageLanguage`                   | The page's language, such as `sv-SE`. Names and categories are in it too                                                                           |
+| `pageTitle`, `pageName`          | The document title; the post's or term's own name                                                                                                  |
+| `tax_{taxonomy}`                 | The post's term slugs, one key per public taxonomy                                                                                                 |
+| `primaryCategory`, `subCategory` | Names of the top category and the page's own                                                                                                       |
+
+## Events
+
+`view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`,
+`add_shipping_info`, `add_payment_info` and `purchase`, in GA4's shape, and
+`phone_click` and `email_click` (without the number or address).
+
+- Amounts are always without VAT.
+- WooCommerce doesn't say what was added to the cart, so every change compares
+  the cart with the last one seen, which the browser remembers in
+  `localStorage`. Only the cart and checkout pages print the cart: the others
+  are cached for everyone. A cart the browser hasn't seen before, as after
+  signing in on a new device, isn't an addition.
+- `purchase` is sent once per order (order meta `_gds_datalayer_sent`), when the
+  thank-you page shows it as processing, on hold or completed.
+- A script that changes variation without a page load dispatches
+  `gds-datalayer:view-item` on `document`, with the variation's `id` in `detail`.
+
+A sent Gravity Forms form pushes `gravityFormSubmission` with `form_id`,
+`form_title`, `entry_id`, `source_url` and `is_lead` (`'true'`, or what a filter
+says), as generogrowth.com does with Gravity Forms' Google Analytics add-on.
+Don't run both on a site. When the form confirms with a page or a redirect, the
+event is pushed on that page (a one-minute cookie, `gds_datalayer_form`, carries
+it), if it's on this site.
+
+Tag Manager tells the forms apart by `form_title` or `form_id`. To send a form's
+fields, or keep the event names an existing container listens for:
+
+```php
+add_filter('gds_datalayer_form_event', function (array $event, array $form, array $entry) {
+    if ((int) $form['id'] === 1) {
+        $event['event'] = 'GFTrackEventContactUs';
+        $event['industry'] = rgar($entry, '11');
+    }
+
+    return $event;
+}, 10, 3);
+```
+
+## Filters
+
+| Filter                          | Arguments                                                    |
+| ------------------------------- | ------------------------------------------------------------ |
+| `gds_datalayer_page`            | The page data                                                |
+| `gds_datalayer_taxonomies`      | Taxonomies for `tax_*`, the post                             |
+| `gds_datalayer_current_product` | The product on show                                          |
+| `gds_datalayer_item`            | A GA4 item, the product                                      |
+| `gds_datalayer_form_event`      | A sent form's event (empty sends none), the form, the entry  |
+| `gds_datalayer_order_event`     | The order's event or null, the order, its items, their total |
+
+## Development
+
+The tests run in [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/)
+(Docker), against the latest WooCommerce, Polylang and Gravity Forms. The paid
+ones, Gravity Forms and Polylang Pro, come from Genero's private Packagist.
+Without them their tests are skipped.
+
+```sh
+composer install && pnpm install
+pnpm run env:commercial   # with access to the private Packagist
+pnpm run env:start
+
+pnpm run test:php         # plain WordPress
+pnpm run test:plugins     # each real plugin in a process of its own
+pnpm run test:e2e         # in Chrome: a block shop, then a classic one
+
+composer lint && composer stan && pnpm run lint
+```
+
+Release with `gh release create vX.Y.Z` after raising the version in
+`gds-datalayer.php`. Packagist picks up the tag.

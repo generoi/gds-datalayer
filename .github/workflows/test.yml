@@ -1,0 +1,95 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # New versions of WordPress, WooCommerce, Gravity Forms and Polylang.
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: composer install --no-interaction --prefer-dist
+      - run: pnpm install --frozen-lockfile
+      - run: composer lint
+      - run: composer stan
+      - run: pnpm run lint
+
+  test:
+    name: ${{ matrix.name }}
+    # Its Google Chrome is what Playwright runs (playwright.config.js).
+    runs-on: ubuntu-24.04
+    # A wp-env start that hangs would hold the runner for six hours.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PHP
+            suite: php
+          - name: E2E, block shop
+            suite: blocks
+          - name: E2E, classic shop
+            suite: classic
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      - run: composer install --no-interaction --prefer-dist
+      - run: pnpm install --frozen-lockfile
+
+      # Pull requests from forks have no secrets: they run without the paid
+      # plugins. `if:` can't read secrets, so this step does.
+      - name: Check for Genero's Packagist key
+        id: commercial
+        env:
+          COMPOSER_BOT_PRIVATE_KEY: ${{ secrets.COMPOSER_BOT_PRIVATE_KEY }}
+        run: echo "enabled=$([ -n "$COMPOSER_BOT_PRIVATE_KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - uses: generoi/github-actions/composer-auth@v2
+        if: steps.commercial.outputs.enabled == 'true'
+        with:
+          composer_bot_private_key: ${{ secrets.COMPOSER_BOT_PRIVATE_KEY }}
+      - name: Install Gravity Forms and Polylang Pro
+        if: steps.commercial.outputs.enabled == 'true'
+        run: pnpm run env:commercial
+
+      - run: pnpm run env:start
+
+      - name: PHP tests
+        if: matrix.suite == 'php'
+        run: pnpm run test:php
+      - name: PHP tests with the real plugins
+        if: matrix.suite == 'php'
+        run: pnpm run test:plugins --require-free ${{ steps.commercial.outputs.enabled == 'true' && '--require-commercial' || '' }}
+
+      - name: Browser tests
+        if: matrix.suite != 'php'
+        run: pnpm run test:e2e:${{ matrix.suite }}
+      - uses: actions/upload-artifact@v4
+        if: failure() && matrix.suite != 'php'
+        with:
+          name: playwright-${{ matrix.suite }}
+          path: tests/e2e/artifacts/
+          retention-days: 7

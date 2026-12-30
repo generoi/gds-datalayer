@@ -1,0 +1,19 @@
+{
+  "description": "Paid plugins the tests run against, from Genero's private Packagist.",
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://generoi.github.io/packagist/",
+      "only": [
+        "generoi/*"
+      ]
+    }
+  ],
+  "require": {
+    "generoi/gravityforms": "*",
+    "generoi/polylang-pro": "*"
+  },
+  "config": {
+    "allow-plugins": false
+  }
+}

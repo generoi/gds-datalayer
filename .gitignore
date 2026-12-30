@@ -1,0 +1,9 @@
+/vendor/
+/node_modules/
+composer.lock
+.phpunit.result.cache
+/tests/commercial/vendor/
+/tests/commercial/composer.lock
+/tests/e2e/artifacts/
+/.wp-env.override.json
+.DS_Store

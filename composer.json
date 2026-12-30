@@ -1,0 +1,43 @@
+{
+  "name": "generoi/gds-datalayer",
+  "type": "wordpress-plugin",
+  "license": "MIT",
+  "description": "Page data, WooCommerce events and sent forms for Google Tag Manager's dataLayer",
+  "homepage": "https://github.com/generoi/gds-datalayer",
+  "authors": [
+    {
+      "name": "Genero",
+      "email": "info@genero.fi"
+    }
+  ],
+  "require": {
+    "php": ">=8.2"
+  },
+  "require-dev": {
+    "laravel/pint": "^1.17",
+    "php-stubs/woocommerce-stubs": "^10.0",
+    "phpstan/phpstan": "^2.2",
+    "phpunit/phpunit": "^9.0",
+    "szepeviktor/phpstan-wordpress": "^2.0",
+    "wp-phpunit/wp-phpunit": "^7.0",
+    "yoast/phpunit-polyfills": "^2.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "GeneroWP\\DataLayer\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "GeneroWP\\DataLayer\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "lint": "pint --test",
+    "lint:fix": "pint",
+    "stan": "phpstan analyse --memory-limit=1G"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

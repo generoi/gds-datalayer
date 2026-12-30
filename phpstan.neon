@@ -1,0 +1,15 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    level: 6
+    paths:
+        - src
+        - gds-datalayer.php
+    scanFiles:
+        - vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+    # WC()->cart is null on requests without a session, whatever its PHPDoc says.
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # WooCommerce's stubs leave the Store API's functions out.
+        - message: '#woocommerce_store_api_register_endpoint_data#'
