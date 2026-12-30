@@ -42,11 +42,13 @@ foreach ([
     update_option($option, $value);
 }
 
-if (! WC_Tax::get_rates_for_tax_class('')) {
-    WC_Tax::_insert_tax_rate([
-        'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => '25.0000', 'tax_rate_name' => 'VAT',
-        'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 1, 'tax_rate_class' => '',
-    ]);
+foreach (['' => '25.0000', 'reduced-rate' => '12.0000'] as $class => $rate) {
+    if (! WC_Tax::get_rates_for_tax_class($class)) {
+        WC_Tax::_insert_tax_rate([
+            'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => $rate, 'tax_rate_name' => 'VAT',
+            'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 1, 'tax_rate_class' => $class,
+        ]);
+    }
 }
 
 $zone = new WC_Shipping_Zone(0);
@@ -62,6 +64,20 @@ $simple->set_name('Cover');
 $simple->set_sku('COVER');
 $simple->set_regular_price('125');
 $simple->save();
+
+$sale = wc_get_product(wc_get_product_id_by_sku('FRAME')) ?: new WC_Product_Simple;
+$sale->set_name('Frame');
+$sale->set_sku('FRAME');
+$sale->set_regular_price('140');
+$sale->set_sale_price('112');
+$sale->set_tax_class('reduced-rate');
+$sale->save();
+
+$coupon = new WC_Coupon('save10');
+$coupon->set_code('save10');
+$coupon->set_discount_type('percent');
+$coupon->set_amount('10');
+$coupon->save();
 
 $variable = wc_get_product(wc_get_product_id_by_sku('HATCH'));
 if (! $variable) {
@@ -156,6 +172,7 @@ echo 'SITE='.wp_json_encode([
     'swedish' => get_permalink($swedish),
     'thanks' => get_permalink($thanks),
     'simple' => get_permalink($simple->get_id()),
+    'sale' => get_permalink($sale->get_id()),
     'variable' => get_permalink($variable->get_id()),
     'forms' => $forms,
 ])."\n";
