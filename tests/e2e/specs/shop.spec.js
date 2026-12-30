@@ -215,6 +215,88 @@ test('Adding from a product list', async ({page, site, events}) => {
     .toEqual([[['COVER', 1]]]);
 });
 
+test('A product list is sent once seen, and its products when opened', async ({
+  page,
+  site,
+  events,
+}) => {
+  const list = {item_list_id: 'best-sellers', item_list_name: 'best-sellers'};
+  await page.goto(site.collection);
+  await expect
+    .poll(() => events('view_item_list'))
+    .toMatchObject([{ecommerce: {currency: 'EUR', ...list}}]);
+  const listed = events('view_item_list')[0].ecommerce.items;
+  expect(listed.map(({index}) => index)).toEqual(listed.map((_, i) => i));
+  const frame = listed.find(({item_id: id}) => id === 'FRAME');
+  expect(frame).toMatchObject({item_name: 'Frame', price: 100, ...list});
+
+  await page.getByRole('link', {name: 'Frame', exact: true}).click();
+  await page.waitForURL(site.sale);
+  expect(events('select_item')).toMatchObject([
+    {ecommerce: {...list, items: [frame]}},
+  ]);
+});
+
+test('A classic product list, whose cart button opens nothing', async ({
+  page,
+  site,
+  events,
+}) => {
+  await page.goto(site.list);
+  await expect
+    .poll(() => events('view_item_list'))
+    .toMatchObject([
+      {
+        ecommerce: {
+          item_list_id: 'products',
+          items: [{item_id: 'COVER', index: 0}],
+        },
+      },
+    ]);
+  await page.locator('.add_to_cart_button').click();
+  await expect.poll(() => events('add_to_cart')).toHaveLength(1);
+  expect(events('select_item')).toHaveLength(0);
+  await page.locator('.woocommerce-LoopProduct-link').first().click();
+  await page.waitForURL(site.simple);
+  expect(events('select_item')).toHaveLength(1);
+});
+
+test('A search without results, and one that opens its only product', async ({
+  page,
+  site,
+  events,
+}) => {
+  const search = async (term) => {
+    await page.goto(site.search);
+    const form = page.locator('.wp-block-search', {hasText: 'Find'});
+    await form.getByRole('searchbox').fill(term);
+    await form.getByRole('button', {name: 'Find'}).click();
+  };
+  await search('nothing like it');
+  await expect
+    .poll(() => events('search'))
+    .toEqual([
+      {
+        event: 'search',
+        search_term: 'nothing like it',
+        search_results: 0,
+      },
+    ]);
+  await search('Frame');
+  await page.waitForURL(site.sale);
+  await expect.poll(() => events('search')).toHaveLength(2);
+  expect(events('search')[1]).toEqual({
+    event: 'search',
+    search_term: 'Frame',
+    search_results: 1,
+  });
+
+  // The product opened again is not a search.
+  await page.reload();
+  await expect.poll(() => events('view_item')).toHaveLength(2);
+  expect(events('search')).toHaveLength(2);
+});
+
 test('A chosen variation is its own item', async ({page, site, events}) => {
   await page.goto(site.variable);
   await page.locator('form.cart select').selectOption('800');

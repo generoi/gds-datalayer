@@ -11,5 +11,10 @@ minimumReleaseAge: 10080
 # ran them all), and an unanswered one fails the install.
 # - fs-ext-extra-prebuilt (optional, through wp-env's Playground runtime) ships
 #   prebuilt binaries; its script only compiles one when none of them loads.
+# - @parcel/watcher (wp-scripts) watches files for `pnpm run start`; core-js's
+#   only print a message.
 allowBuilds:
+  '@parcel/watcher': true
+  core-js: false
+  core-js-pure: false
   fs-ext-extra-prebuilt: false

@@ -25,10 +25,11 @@ on the visitor.
 | `pageTitle`, `pageName`          | The document title; the post's or term's own name                                                                                                  |
 | `tax_{taxonomy}`                 | The post's term slugs, one key per public taxonomy                                                                                                 |
 | `primaryCategory`, `subCategory` | Names of the top category and the page's own                                                                                                       |
+| `search_term`, `search_results`  | On a results page: what was searched for, and the number of results                                                                                |
 
 ## Events
 
-`view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`,
+`view_item_list`, `select_item`, `view_item`, `add_to_cart`, `remove_from_cart`, `view_cart`, `begin_checkout`,
 `add_shipping_info`, `add_payment_info` and `purchase`, in GA4's shape, and
 `phone_click` and `email_click` (without the number or address).
 
@@ -38,10 +39,21 @@ on the visitor.
   `localStorage`. Only the cart and checkout pages print the cart: the others
   are cached for everyone. A cart the browser hasn't seen before, as after
   signing in on a new device, isn't an addition.
+- `view_item_list` is sent once a list is scrolled into view, and again for
+  products added to it later. `item_list_id` is the page's `pageType` for its
+  own list (`category`, `shop`, `search`), else the list's kind (`cross-sells`,
+  `related`, `best-sellers`, or `products`).
 - `purchase` is sent once per order (order meta `_gds_datalayer_sent`), when the
   thank-you page shows it as processing, on hold or completed.
 - A script that changes variation without a page load dispatches
   `gds-datalayer:view-item` on `document`, with the variation's `id` in `detail`.
+  The site turns on `gds_datalayer_switches_variation`, which prints every
+  variation's item on the product page.
+
+`search`, with `search_term` and `search_results`, is sent for each search, also
+one with no results and one that opens the only product found directly. GA4's
+enhanced measurement sends its own `view_search_results` for results pages:
+report on one of them.
 
 A sent Gravity Forms form pushes `gravityFormSubmission` with `form_id`,
 `form_title`, `entry_id`, `source_url` and `is_lead` (`'true'`, or what a filter
@@ -64,16 +76,24 @@ add_filter('gds_datalayer_form_event', function (array $event, array $form, arra
 }, 10, 3);
 ```
 
+## Performance
+
+What it costs doesn't grow with the shop: at most one database query for a list,
+cart or order, however many products (the tests check it), and none on a plain
+page. In the browser it's one deferred script of 2.4 KB gzipped. A page view
+makes no request; each change to the cart makes one, after it.
+
 ## Filters
 
-| Filter                          | Arguments                                                    |
-| ------------------------------- | ------------------------------------------------------------ |
-| `gds_datalayer_page`            | The page data                                                |
-| `gds_datalayer_taxonomies`      | Taxonomies for `tax_*`, the post                             |
-| `gds_datalayer_current_product` | The product on show                                          |
-| `gds_datalayer_item`            | A GA4 item, the product                                      |
-| `gds_datalayer_form_event`      | A sent form's event (empty sends none), the form, the entry  |
-| `gds_datalayer_order_event`     | The order's event or null, the order, its items, their total |
+| Filter                             | Arguments                                                    |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `gds_datalayer_page`               | The page data                                                |
+| `gds_datalayer_taxonomies`         | Taxonomies for `tax_*`, the post                             |
+| `gds_datalayer_current_product`    | The product on show, on its page or a card                   |
+| `gds_datalayer_switches_variation` | False, the product: true prints every variation's item       |
+| `gds_datalayer_item`               | A GA4 item, the product                                      |
+| `gds_datalayer_form_event`         | A sent form's event (empty sends none), the form, the entry  |
+| `gds_datalayer_order_event`        | The order's event or null, the order, its items, their total |
 
 ## Development
 
@@ -93,6 +113,10 @@ pnpm run test:e2e         # in Chrome: a block shop, then a classic one
 
 composer lint && composer stan && pnpm run lint
 ```
+
+`resources/scripts/datalayer.js` is built with `@wordpress/scripts`:
+`pnpm run build`, or `pnpm run start` while working. Commit `build/` with it:
+sites install the package from Packagist, without a build step.
 
 A site can run the same tests against the versions of WordPress and the plugins
 that it has installed, see `tests/bootstrap-site.php`.
