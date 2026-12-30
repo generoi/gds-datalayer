@@ -111,6 +111,8 @@ update_option('woocommerce_cart_page_id', $cart);
 update_option('woocommerce_checkout_page_id', $checkout);
 
 $list = $page('list', '[products skus="COVER"]');
+$collection = $page('collection', '<!-- wp:woocommerce/product-collection {"queryId":1,"query":{"perPage":9,"pages":0,"offset":0,"postType":"product","order":"asc","orderBy":"title","search":"","exclude":[],"inherit":false,"taxQuery":{},"isProductCollectionBlock":true},"displayLayout":{"type":"flex","columns":3},"collection":"woocommerce/product-collection/best-sellers"} --><div class="wp-block-woocommerce-product-collection"><!-- wp:woocommerce/product-template --><!-- wp:post-title {"isLink":true} /--><!-- /wp:woocommerce/product-template --></div><!-- /wp:woocommerce/product-collection -->');
+$search = $page('find', '<!-- wp:search {"label":"Find","buttonText":"Find","query":{"post_type":"product"}} /-->');
 $contact = $page('contact', '<a href="tel:+4680000000">Call</a> <a href="mailto:info@example.com">Write</a>');
 $thanks = $page('thanks', 'Thank you');
 
@@ -168,6 +170,8 @@ echo 'SITE='.wp_json_encode([
     'cart' => get_permalink($cart),
     'checkout' => get_permalink($checkout),
     'list' => get_permalink($list),
+    'collection' => get_permalink($collection),
+    'search' => get_permalink($search),
     'contact' => get_permalink($contact),
     'swedish' => get_permalink($swedish),
     'thanks' => get_permalink($thanks),

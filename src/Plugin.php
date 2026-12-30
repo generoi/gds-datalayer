@@ -18,6 +18,7 @@ class Plugin
     {
         (new PageData)->register();
         (new WooCommerce)->register();
+        (new ProductLists)->register();
         (new Forms)->register();
 
         add_action('wp_enqueue_scripts', [$this, 'enqueue']);

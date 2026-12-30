@@ -250,6 +250,108 @@
     );
   }
 
+  // Product lists (src/ProductLists.php), each once it's scrolled into view.
+  // Cards added to a list later are sent on their own, numbered after the rest.
+  const CARDS = '[data-gds-datalayer-item]';
+  const cardOf = (marker) =>
+    marker.matches('span') ? marker.parentElement : marker;
+  const sentCards = new WeakSet();
+  const itemsIn = (listId) =>
+    [...document.querySelectorAll(CARDS)]
+      .map((marker) => ({
+        card: cardOf(marker),
+        item: JSON.parse(marker.dataset.gdsDatalayerItem),
+      }))
+      .filter(({item}) => item.item_list_id === listId)
+      .map(({card, item}, index) => ({card, item: {...item, index}}));
+  const pushList = (event, items) => {
+    const {item_list_id, item_list_name} = items[0];
+    push({
+      event,
+      ecommerce: {
+        currency: data.currency,
+        item_list_id,
+        item_list_name,
+        items,
+      },
+    });
+  };
+  const seenCards = new IntersectionObserver((entries) => {
+    entries
+      .filter(({isIntersecting}) => isIntersecting)
+      .forEach(({target}) => {
+        if (sentCards.has(target)) {
+          return;
+        }
+        const marker =
+          target.matches(CARDS) ? target : target.querySelector(CARDS);
+        const {item_list_id: listId} = JSON.parse(
+          marker.dataset.gdsDatalayerItem,
+        );
+        const fresh = itemsIn(listId).filter(({card}) => !sentCards.has(card));
+        fresh.forEach(({card}) => {
+          sentCards.add(card);
+          seenCards.unobserve(card);
+        });
+        pushList(
+          'view_item_list',
+          fresh.map(({item}) => item),
+        );
+      });
+  });
+  const followLists = () =>
+    document.querySelectorAll(CARDS).forEach((marker) => {
+      if (!sentCards.has(cardOf(marker))) {
+        seenCards.observe(cardOf(marker));
+      }
+    });
+  followLists();
+  document.addEventListener('facetwp-loaded', followLists);
+
+  // A card's links to the product, not its cart button.
+  const selectItem = (link) => {
+    const card = link.closest(`${CARDS}, :has(> span${CARDS})`);
+    if (
+      !card ||
+      link.matches('.ajax_add_to_cart, .added_to_cart, [href*="add-to-cart="]')
+    ) {
+      return;
+    }
+    const marker = card.matches(CARDS) ? card : card.querySelector(CARDS);
+    const {item_list_id: listId} = JSON.parse(marker.dataset.gdsDatalayerItem);
+    pushList('select_item', [
+      itemsIn(listId).find((other) => other.card === card).item,
+    ]);
+  };
+
+  // Searches. A shop opens the only product found at once, with no results
+  // page: the form's page remembers the term for the page that opens.
+  const SEARCH_KEY = 'gds-datalayer-search';
+  const search = layer.find(({search_term: term}) => term);
+  let searched = null;
+  try {
+    searched = window.sessionStorage.getItem(SEARCH_KEY);
+    window.sessionStorage.removeItem(SEARCH_KEY);
+  } catch {
+    // Storage is off: only results pages are sent.
+  }
+  if (search) {
+    const {search_term, search_results} = search;
+    push({event: 'search', search_term, search_results});
+  } else if (searched && data.product) {
+    push({event: 'search', search_term: searched, search_results: 1});
+  }
+  document.addEventListener('submit', ({target, defaultPrevented}) => {
+    const term = target.querySelector?.('input[name="s"]')?.value.trim();
+    if (term && !defaultPrevented) {
+      try {
+        window.sessionStorage.setItem(SEARCH_KEY, term);
+      } catch {
+        // As above.
+      }
+    }
+  });
+
   // Sent forms (src/Forms.php): on the page as loaded, put in with AJAX, or in
   // a cookie from the form's page when it led here.
   const readForms = () =>
@@ -277,8 +379,12 @@
 
   // The number or address stays out: it can be a customer's own.
   document.addEventListener('click', ({target}) => {
-    const link = target.closest?.('a[href^="tel:"], a[href^="mailto:"]');
-    if (link) {
+    const link = target.closest?.('a[href]');
+    if (!link) {
+      return;
+    }
+    selectItem(link);
+    if (link.matches('[href^="tel:"], [href^="mailto:"]')) {
       push({event: link.protocol === 'tel:' ? 'phone_click' : 'email_click'});
     }
   });

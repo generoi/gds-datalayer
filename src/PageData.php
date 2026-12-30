@@ -38,20 +38,18 @@ class PageData
     public function data(): array
     {
         $object = get_queried_object();
-        $title = wp_specialchars_decode(wp_get_document_title(), ENT_QUOTES);
-
         $data = [
             'pagePostType' => $this->postType(),
             'pageType' => $this->pageType(),
             'pageLanguage' => get_bloginfo('language'),
-            'pageTitle' => $title,
-            'pageName' => match (true) {
-                $object instanceof WP_Post => $object->post_title,
-                $object instanceof WP_Term => wp_specialchars_decode($object->name),
-                $object instanceof WP_Post_Type => $object->name,
-                default => $title,
-            },
+            'pageTitle' => $this->title(),
+            'pageName' => $this->pageName(),
         ];
+        // Not on a search's later pages: it's still the same search.
+        if (is_search() && ! is_paged()) {
+            $data['search_term'] = get_search_query(false);
+            $data['search_results'] = (int) $GLOBALS['wp_query']->found_posts;
+        }
 
         $path = [];
         if (is_singular() && $object instanceof WP_Post) {
@@ -70,12 +68,30 @@ class PageData
         return (array) apply_filters('gds_datalayer_page', $data);
     }
 
+    public function pageName(): string
+    {
+        $object = get_queried_object();
+
+        return match (true) {
+            is_search() => $this->title(),
+            $object instanceof WP_Post => $object->post_title,
+            $object instanceof WP_Term => wp_specialchars_decode($object->name),
+            $object instanceof WP_Post_Type => $object->name,
+            default => $this->title(),
+        };
+    }
+
+    private function title(): string
+    {
+        return wp_specialchars_decode(wp_get_document_title(), ENT_QUOTES);
+    }
+
     private function postType(): string
     {
         return match (true) {
             is_singular() => (string) get_post_type(),
             is_tax() => get_queried_object()->taxonomy,
-            is_post_type_archive() => (string) get_post_type(),
+            is_post_type_archive() => (string) (get_post_type() ?: current((array) get_query_var('post_type'))),
             is_front_page() || is_home() => 'home',
             is_author() => 'author',
             is_year() => 'year',
@@ -88,7 +104,7 @@ class PageData
         };
     }
 
-    private function pageType(): string
+    public function pageType(): string
     {
         if (function_exists('is_woocommerce')) {
             $shop = match (true) {

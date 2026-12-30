@@ -44,6 +44,23 @@ class PageDataTest extends TestCase
         }
     }
 
+    public function test_a_search_says_its_term_and_number_of_results(): void
+    {
+        self::factory()->post->create_many(2, ['post_title' => 'Cod & chips']);
+
+        $this->go_to(home_url('/?s=Cod+%26+chips'));
+        $data = (new PageData)->data();
+        $this->assertSame(['Cod & chips', 2], [$data['search_term'], $data['search_results']]);
+
+        $this->go_to(home_url('/?s=nothing&post_type=post'));
+        $data = (new PageData)->data();
+        $this->assertSame(['nothing', 0], [$data['search_term'], $data['search_results']]);
+        $this->assertSame($data['pageTitle'], $data['pageName']);
+
+        $this->go_to(home_url('/'));
+        $this->assertArrayNotHasKey('search_term', (new PageData)->data());
+    }
+
     public function test_a_site_can_change_it_and_it_cannot_close_its_script(): void
     {
         add_filter('gds_datalayer_page', fn (array $data) => [...$data, 'extra' => '</script><script>alert(1)</script>']);
