@@ -8,7 +8,10 @@ for (const name of ['message', 'page', 'redirect', 'multipage']) {
       events,
     }) => {
       const form = site.forms[slug];
-      test.skip(!form, 'Gravity Forms is not installed');
+      test.skip(
+        !form && !process.env.GDS_DATALAYER_REQUIRE_COMMERCIAL,
+        'Gravity Forms is not installed',
+      );
       await page.goto(form.url);
 
       // Empty first: a form that fails validation isn't sent.
