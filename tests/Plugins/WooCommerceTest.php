@@ -3,7 +3,9 @@
 namespace GeneroWP\DataLayer\Tests\Plugins;
 
 use Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils;
+use GeneroWP\DataLayer\Categories;
 use GeneroWP\DataLayer\PageData;
+use GeneroWP\DataLayer\ProductLists;
 use GeneroWP\DataLayer\Tests\TestCase;
 use GeneroWP\DataLayer\WooCommerce;
 use ReflectionProperty;
@@ -15,6 +17,7 @@ use WC_Product_Simple;
 use WC_Product_Variable;
 use WC_Product_Variation;
 use WC_Tax;
+use WP_Block;
 
 class WooCommerceTest extends TestCase
 {
@@ -232,6 +235,8 @@ class WooCommerceTest extends TestCase
         $this->assertSame(50.0, $item['price']);
 
         $this->go_to(get_permalink($parent->get_id()));
+        $this->assertSame([$parent->get_id()], array_keys((new WooCommerce)->data()['product']['items']));
+        add_filter('gds_datalayer_switches_variation', '__return_true');
         $this->assertContains($variation->get_id(), array_keys((new WooCommerce)->data()['product']['items']));
     }
 
@@ -289,5 +294,52 @@ class WooCommerceTest extends TestCase
         $cart = (new WooCommerce)->data()['cart'];
         $this->assertSame([3], array_column($cart, 'quantity'));
         $this->assertSame($product->get_sku(), $cart[0]['item']['item_id']);
+    }
+
+    /** Each product alone in the deepest of its own three categories. */
+    public function test_queries_do_not_grow_with_the_number_of_products(): void
+    {
+        $lines = [];
+        for ($i = 0; $i < 12; $i++) {
+            $category = 0;
+            for ($level = 0; $level < 3; $level++) {
+                $category = self::factory()->term->create(['taxonomy' => 'product_cat', 'parent' => $category]);
+            }
+            $product = $this->product();
+            $product->set_category_ids([$category]);
+            $product->save();
+            $lines[] = [$product, 1];
+        }
+
+        $queries = fn (int $products, callable $work): int => $this->coldQueries(array_column(array_slice($lines, 0, $products), 0), $work);
+        $list = function (array $products): void {
+            $cards = array_map(fn (WC_Product $product) => '<li class="wc-block-product post-'.$product->get_id().'"></li>', $products);
+            $html = (new ProductLists)->markBlock(implode('', $cards), [], new WP_Block(['blockName' => 'core/null']));
+            $this->assertSame(count($products), substr_count($html, 'item_category3'));
+        };
+        $items = fn (array $products) => array_map([WooCommerce::class, 'item'], $products);
+
+        $this->assertSame($queries(3, $list), $queries(12, $list));
+        $this->assertSame($queries(3, $items), $queries(12, $items));
+        $this->assertLessThanOrEqual(1, $queries(12, $items));
+    }
+
+    /**
+     * What $work asks the database for, once WooCommerce has loaded the products.
+     *
+     * @param  list<WC_Product>  $products
+     */
+    private function coldQueries(array $products, callable $work): int
+    {
+        wp_cache_flush();
+        (new ReflectionProperty(Categories::class, 'loaded'))->setValue(null, []);
+        _prime_post_caches(array_map(fn (WC_Product $product) => $product->get_id(), $products));
+        $products = array_map(fn (WC_Product $product) => wc_get_product($product->get_id()), $products);
+        wp_load_alloptions();
+        WC_Tax::get_rates();
+        $before = $GLOBALS['wpdb']->num_queries;
+        $work($products);
+
+        return $GLOBALS['wpdb']->num_queries - $before;
     }
 }

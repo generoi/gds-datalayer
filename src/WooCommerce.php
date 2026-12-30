@@ -113,7 +113,10 @@ class WooCommerce
     {
         $items = [];
         $value = 0.0;
-        foreach ($order->get_items() as $line) {
+        $lines = $order->get_items();
+        // WooCommerce loads a line's variation, not the product it belongs to.
+        _prime_post_caches(array_map(fn ($line) => $line instanceof WC_Order_Item_Product ? $line->get_product_id() : 0, $lines));
+        foreach ($lines as $line) {
             if (! $line instanceof WC_Order_Item_Product || ! $line->get_quantity()) {
                 continue;
             }
@@ -166,7 +169,8 @@ class WooCommerce
     }
 
     /**
-     * The product on show and, with variations, each of them by ID.
+     * The product on show and, on a site that switches variation without a page
+     * load, each variation by ID.
      *
      * @return array{current: int, items: array<int, array<string, mixed>>}
      */
@@ -174,8 +178,10 @@ class WooCommerce
     {
         $current = apply_filters('gds_datalayer_current_product', $product);
         $items = [$current->get_id() => self::item($current)];
-        if ($product instanceof WC_Product_Variable) {
-            foreach (array_filter(array_map('wc_get_product', $product->get_visible_children())) as $variation) {
+        if ($product instanceof WC_Product_Variable && apply_filters('gds_datalayer_switches_variation', false, $product)) {
+            $children = $product->get_visible_children();
+            _prime_post_caches($children);
+            foreach (array_filter(array_map('wc_get_product', $children)) as $variation) {
                 $items[$variation->get_id()] ??= self::item($variation);
             }
         }

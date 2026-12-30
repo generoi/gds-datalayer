@@ -53,7 +53,8 @@ class PageData
 
         $path = [];
         if (is_singular() && $object instanceof WP_Post) {
-            $path = Categories::ofPost($object->ID, $object->post_type === 'product' ? 'product_cat' : 'category');
+            $taxonomy = $object->post_type === 'product' ? 'product_cat' : 'category';
+            $path = is_object_in_taxonomy($object->post_type, $taxonomy) ? Categories::ofPost($object->ID, $taxonomy) : [];
             $data += $this->terms($object);
         } elseif ($object instanceof WP_Term) {
             $path = Categories::path($object);

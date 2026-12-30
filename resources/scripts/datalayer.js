@@ -78,7 +78,10 @@ const lines = (items) =>
 const withQuantity = ({item, quantity}) => ({...item, quantity});
 
 const fetchCart = async () => {
-  const response = await fetch(data.cartUrl, {cache: 'no-store'});
+  const response = await fetch(data.cartUrl, {
+    cache: 'no-store',
+    priority: 'low',
+  });
   if (!response.ok) {
     throw new Error(`Cart ${response.status}`);
   }

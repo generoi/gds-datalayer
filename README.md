@@ -47,6 +47,8 @@ on the visitor.
   thank-you page shows it as processing, on hold or completed.
 - A script that changes variation without a page load dispatches
   `gds-datalayer:view-item` on `document`, with the variation's `id` in `detail`.
+  The site turns on `gds_datalayer_switches_variation`, which prints every
+  variation's item on the product page.
 
 `search`, with `search_term` and `search_results`, is sent for each search, also
 one with no results and one that opens the only product found directly. GA4's
@@ -74,16 +76,24 @@ add_filter('gds_datalayer_form_event', function (array $event, array $form, arra
 }, 10, 3);
 ```
 
+## Performance
+
+What it costs doesn't grow with the shop: at most one database query for a list,
+cart or order, however many products (the tests check it), and none on a plain
+page. In the browser it's one deferred script of 2.4 KB gzipped. A page view
+makes no request; each change to the cart makes one, after it.
+
 ## Filters
 
-| Filter                          | Arguments                                                    |
-| ------------------------------- | ------------------------------------------------------------ |
-| `gds_datalayer_page`            | The page data                                                |
-| `gds_datalayer_taxonomies`      | Taxonomies for `tax_*`, the post                             |
-| `gds_datalayer_current_product` | The product on show, on its page or a card                   |
-| `gds_datalayer_item`            | A GA4 item, the product                                      |
-| `gds_datalayer_form_event`      | A sent form's event (empty sends none), the form, the entry  |
-| `gds_datalayer_order_event`     | The order's event or null, the order, its items, their total |
+| Filter                             | Arguments                                                    |
+| ---------------------------------- | ------------------------------------------------------------ |
+| `gds_datalayer_page`               | The page data                                                |
+| `gds_datalayer_taxonomies`         | Taxonomies for `tax_*`, the post                             |
+| `gds_datalayer_current_product`    | The product on show, on its page or a card                   |
+| `gds_datalayer_switches_variation` | False, the product: true prints every variation's item       |
+| `gds_datalayer_item`               | A GA4 item, the product                                      |
+| `gds_datalayer_form_event`         | A sent form's event (empty sends none), the form, the entry  |
+| `gds_datalayer_order_event`        | The order's event or null, the order, its items, their total |
 
 ## Development
 
