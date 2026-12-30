@@ -8,6 +8,8 @@
  * Author URI:   https://genero.fi/
  * License:      MIT License
  * Requires PHP: 8.2
+ * Tested up to: 7.2
+ * WC tested up to: 11.4
  */
 
 use GeneroWP\DataLayer\Plugin;

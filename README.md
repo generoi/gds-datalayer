@@ -94,5 +94,8 @@ pnpm run test:e2e         # in Chrome: a block shop, then a classic one
 composer lint && composer stan && pnpm run lint
 ```
 
+A site can run the same tests against the versions of WordPress and the plugins
+that it has installed, see `tests/bootstrap-site.php`.
+
 Release with `gh release create vX.Y.Z` after raising the version in
 `gds-datalayer.php`. Packagist picks up the tag.
