@@ -104,6 +104,10 @@ pnpm run test:e2e         # in Chrome: a block shop, then a classic one
 composer lint && composer stan && pnpm run lint
 ```
 
+`resources/scripts/datalayer.js` is built with `@wordpress/scripts`:
+`pnpm run build`, or `pnpm run start` while working. Commit `build/` with it:
+sites install the package from Packagist, without a build step.
+
 A site can run the same tests against the versions of WordPress and the plugins
 that it has installed, see `tests/bootstrap-site.php`.
 

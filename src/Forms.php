@@ -5,9 +5,9 @@ namespace GeneroWP\DataLayer;
 /**
  * A sent Gravity Forms form: its confirmation message carries the event, or a
  * cookie does when it sends the visitor to another page (which is cached, so
- * PHP can't print it there). assets/datalayer.js pushes it. The event and its
- * fields are generogrowth.com's (from Gravity Forms' Google Analytics add-on),
- * without the email and phone.
+ * PHP can't print it there). resources/scripts/datalayer.js pushes it. The
+ * event and its fields are generogrowth.com's (from Gravity Forms' Google
+ * Analytics add-on), without the email and phone.
  */
 class Forms
 {

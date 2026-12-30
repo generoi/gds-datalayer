@@ -11,3 +11,7 @@
 /pint.json export-ignore
 /pnpm-lock.yaml export-ignore
 /pnpm-workspace.yaml export-ignore
+/resources export-ignore
+
+# Committed: sites install from Packagist, without a build step.
+/build/** linguist-generated=true -diff

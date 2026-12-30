@@ -4,7 +4,7 @@ namespace GeneroWP\DataLayer;
 
 /**
  * PageData pushes what the page is, in the head before GTM's snippet. The rest
- * happens in assets/datalayer.js, which reads the page's shop data
+ * happens in resources/scripts/datalayer.js, which reads the page's shop data
  * (WooCommerce) from `#gds-datalayer-data`. The README lists every key, event
  * and filter.
  */
@@ -27,11 +27,12 @@ class Plugin
 
     public function enqueue(): void
     {
+        $asset = require dirname($this->file).'/build/datalayer.asset.php';
         wp_enqueue_script(
             self::HANDLE,
-            plugins_url('assets/datalayer.js', $this->file),
-            [],
-            (string) filemtime(dirname($this->file).'/assets/datalayer.js'),
+            plugins_url('build/datalayer.js', $this->file),
+            $asset['dependencies'],
+            $asset['version'],
             ['strategy' => 'defer', 'in_footer' => true],
         );
     }
