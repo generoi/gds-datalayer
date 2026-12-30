@@ -3,11 +3,13 @@
 /**
  * Plugin Name:  GDS DataLayer
  * Description:  Page data, WooCommerce events and sent forms for Google Tag Manager's dataLayer. Loads no container itself.
- * Version:      0.1.0
+ * Version:      0.1.1
  * Author:       Genero
  * Author URI:   https://genero.fi/
  * License:      MIT License
  * Requires PHP: 8.2
+ * Tested up to: 7.2
+ * WC tested up to: 11.4
  */
 
 use GeneroWP\DataLayer\Plugin;
